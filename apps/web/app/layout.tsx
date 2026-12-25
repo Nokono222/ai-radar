@@ -6,6 +6,7 @@ import { ProfileProvider } from '@/lib/profile-context'
 import { FavoritesProvider } from '@/lib/favorites-context'
 import { UserMenu } from '@/components/UserMenu'
 import { Footer } from '@/components/Footer'
+import { FeedPausedBanner } from '@/components/FeedPausedBanner'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </nav>
               </div>
             </header>
+            <FeedPausedBanner />
             <div className="flex-1">{children}</div>
             <Footer />
           </FavoritesProvider>
