@@ -1,5 +1,8 @@
 # 監視・アラート
 
+> [!WARNING]
+> **2026-12-25 現在、ニュースの取り込みを一時停止中**（Issue #91）。詳細は [取り込みの一時停止](#取り込みの一時停止) を参照。
+
 本システムの監視は 2 系統ある。
 
 | 系統 | 目的 | 対応 Issue |
@@ -71,6 +74,35 @@ Cloud Scheduler 自体が起動しなくなるケース（デプロイ漏れ・�
 検知できないが、その場合も scheduler ジョブの失敗は Cloud Scheduler 側のログ
 （`resource.type="cloud_scheduler_job"` の severity=ERROR）に残る。必要になったら
 成功マーカー（出力済み）を使った log-based metric + 25 時間窓のしきい値監視を追加する。
+
+### 取り込みの一時停止
+
+Issue #91 対応。
+
+#### 経緯
+
+- Claude API が `401 authentication_error: invalid x-api-key` を返し、スコアリングが全件失敗していた。ログ上で確認できる最古の失敗は 2026-11-25 だが、ログの保持期間は 30 日なので、それより前から失敗していた可能性がある
+- 当面は取り込みを再開しない方針になったため、Cloud Scheduler ジョブを一時停止してアラートが出ないようにした
+- Web UI には全ページ共通のお知らせバナー（`apps/web/components/FeedPausedBanner.tsx`）を表示している
+
+#### 停止方法
+
+```bash
+gcloud scheduler jobs pause firebase-schedule-dailyFeed-us-central1 \
+  --project ai-radar-92cf1 --location us-central1
+```
+
+> [!CAUTION]
+> functions を再デプロイ（`firebase deploy --only functions`）するとジョブが ENABLED に戻る。停止を続けたい場合は、デプロイ後に上記コマンドをもう一度実行すること。
+
+#### 再開手順
+
+1. [Anthropic Console](https://console.anthropic.com/) で API キーを発行し、クレジット残高を確認する
+2. Secret Manager のキーを更新する: `firebase functions:secrets:set ANTHROPIC_API_KEY`
+3. functions を再デプロイする（新しいシークレットのバージョンを反映させるため）: `firebase deploy --only functions`
+4. ジョブが ENABLED に戻っていることを確認する。戻っていなければ `gcloud scheduler jobs resume firebase-schedule-dailyFeed-us-central1 --project ai-radar-92cf1 --location us-central1` を実行する
+5. Cloud Scheduler から強制実行し、`[ai-radar] dailyFeed succeeded` がログに出ることを確認する
+6. `FeedPausedBanner` コンポーネントと、`app/layout.tsx` からの呼び出しを削除する
 
 ---
 
